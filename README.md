@@ -1,74 +1,122 @@
 # Beerus — local LLM agent UI
 
-A single-file web UI + agent harness for a local Ollama model. Built for
-security research / bug-bounty lab work, usable for any local-model task.
-No cloud, no API keys, no dependencies beyond Python 3 stdlib + Ollama.
+**Your local model, with hands.** Single-file web UI + agent harness for
+Ollama. No cloud, no API keys, Python 3 stdlib only. Built for security
+research / bug-bounty lab work, usable for any local-model task.
+
+> Working and buttons unchanged by the Dec 2026 UI redo — only look,
+> size and readability changed. Brain, skills and hunt power untouched.
+
+## 📱 Looks right at any size
+
+Full screen, half screen, phone — no cut-off, no sideways scroll.
+Chat fills the screen, typing box pinned at the bottom, buttons big
+enough to tap (40px), clear focus ring, reduced-motion respected.
+
+| 1920 desktop | 960 half-screen | 360 phone |
+|---|---|---|
+| ![1920](screenshots/responsive/1920.png) | ![960 half-screen](screenshots/responsive/960-half-screen.png) | ![360 phone](screenshots/responsive/360-phone.png) |
+
+Also tested: [1280](screenshots/responsive/1280.png) ·
+[480](screenshots/responsive/480.png). Breakpoints 1100 / 760 / 420px,
+full-height `100dvh`, design tokens, `overflow-x: clip`, no `100vw`.
 
 ![Live task](screenshots/live-task.png)
 ![Monitor](screenshots/monitor.png)
 ![Agent mode](screenshots/agent-mode.png)
 
-## Features
-- **Agent mode**: model runs shell commands, reads/writes files, lists folders
-  (30 tool steps, 16k context, loop-blocker kills repeated calls at 3)
-- **Chat mode**: talk only, no shell — banner switches live so mode is obvious
-- **Skills**: hunt, audit, kali, explain, general, translate (plain-words
-  white-box description -> precise term/CWE + control-first lab plan)
-- **Policy guardrails** (`skills/policy.md`, always appended): verified /
-  reported / unknown labels, no claim without tool output, raw evidence
-  first, report written by step 8, white-box briefs (file:line, attacker
-  model, control first), absolute paths only
-- **Monitor**: every delegated task live — amber RUNNING / green DONE /
-  red ERROR, phase line (executing / thinking / waiting analysis),
-  steps expanded by default with command + terminal output, click a task
-  to watch it full-screen in chat, auto-switches to next running task
-- **Handoffs**: file-based task queue (`qwen-handoff.py`) so another agent
-  or script can delegate work and read results + live events
-- **Drawers**: Monitor / Handoffs / Files / Help — sticky close button,
-  Escape and outside-click close, chat never shrinks
-- Avatars per speaker, terminal icon on shell steps, Speak button
-  (browser TTS), Attach file, Copy last answer, Stop, Clear
-- Permission modes: lab (full shell) vs readonly
-- `scripts/pc-health.sh`: RAM/GPU/CPU/disk logger, 0.024s per run,
-  systemd timer every 5 min
+## ✨ Every feature, plain words
 
-## Quick start (any local model)
+### 💬 Chat + Agent modes
+- **Agent mode**: model runs shell, reads/writes files, lists folders.
+  30 tool steps, 16k context, loop-blocker kills repeats.
+- **Chat mode**: talk only, no shell. Banner switches live, mode obvious.
+- Permission modes: lab (full shell) vs readonly.
+- Attach file, Copy last answer, Speak (browser TTS), Stop, Clear.
+
+### 💓 Heartbeat — never blank
+While Beerus thinks, UI shows **“Beerus thinking… live”**. You always
+see it working, never a frozen empty screen.
+
+### 1️⃣2️⃣3️⃣ Steps in order, no repeats
+Tool steps display chronological 1-2-3. Identical tool calls are
+deduped in live view — same command never shown twice.
+
+### ❌ Drawers close easy
+Monitor / Handoffs / Files / Help drawers: tap **×**, press **Esc**,
+or tap outside. Full-width on small screens, chat never shrinks.
+Never refresh-to-close.
+
+### 📊 Monitor + Scoreboard (GPU audit)
+Every delegated task live: amber RUNNING / green DONE / red ERROR,
+phase line, steps expanded with command + terminal output, click to
+watch full-screen, auto-switch to next running task.
+Scoreboard logs every handoff: steps, waste, duration, verdict valid,
+**GPU time / temp / util / memory** — so wasted compute is visible
+and auditable. Monitor shows last 10 + averages.
+
+### ✅ Validator — no fake verdicts
+Hunt/audit finals must carry exit code, control PASS/FAIL, verdict
+LEAD/KILL/UNKNOWN and raw numbers, or the task continues. One big
+exact number no longer false-rejected. Narration claims are diffed
+against real tool events; mismatch flagged, never auto-killed.
+
+### 🛡️ Permanent guards (in code, any target)
+- No empty first write — compute/read must run before writing a report
+- Max 2 reads/file, overlapping-range and repeat-call guards
+- Efficiency is correctness: reread loops and duplicate writes blocked
+- Guards persist across continue rounds, early stop on validator pass
+
+### 🎯 Hunt workflow
+Control first, exact scale, raw numbers, vendor rejection written
+before filing, default + strict config, worst case proven or killed.
+Whis (brain/gate) designs the task; Beerus (hands) executes numbered
+steps and returns evidence. Nothing submitted without human word.
+
+### 📚 Skills kept
+`skills/hunt.md` · `skills/policy.md` (always loaded: verified /
+reported / unknown, no claim without tool output) ·
+`skills/translate.md` (plain words → precise term/CWE + control-first
+plan) · `skills/classes.md` (bug-class invariants, only 1-2 relevant
+loaded per task, never whole file). Skills auto-load when a test
+aligns — no re-telling, permanent in code, not target-specific.
+
+### ⏸️ Web3 parked
+Web3 skills and templates stay saved for later. The Rysk Finance
+setup was removed Dec 2026; current hunting is paid open-source
+Web2. No target-specific code remains in Beerus.
+
+### 🔁 Handoffs
+File-based queue (`qwen-handoff.py`): another agent/script delegates
+work, reads results + live events from `handoffs/`, visible in Monitor.
+
+```bash
+echo "Audit /path/to/code, control first, report file:line" | \
+  python3 qwen-handoff.py audit "my audit title"
+```
+
+## 🚀 Quick start
 ```bash
 # 1. Install Ollama: https://ollama.com
-# 2. Pull a model (pick by RAM):
 ollama pull qwen3:8b                 # 16GB RAM, safe default
-# uncensored/abliterated variants work the same way, e.g. a Qwen3-8B
-# abliterated GGUF from Hugging Face via: ollama run hf.co/<repo>:Q4_K_M
-# 16GB Mac: Gemma 4 12B uncensored Q4 (~7GB) is a strong pick.
-# 24GB+: Qwen3-Coder 30B-A3B abliterated (~19GB, 3B active, fast).
+# abliterated/uncensored variants work the same, refuse less on research
+# 16GB Mac: Gemma 4 12B Q4. 24GB+: Qwen3-Coder 30B-A3B.
 
-# 3. Run Beerus
+# 2. Run Beerus
 git clone https://github.com/0xDracarys/beerus-local-agent
 cd beerus-local-agent
 BEERUS_MODEL=qwen3:8b python3 server.py
 # open http://127.0.0.1:8787
 ```
-Model name is set in `server.py` (`MODEL`) or via environment if you
-patch it — any Ollama model with tool-calling works; abliterated models
-refuse less on security research.
 
-## Delegate a task (handoff)
-```bash
-echo "Audit /path/to/code, control first, report file:line" | \
-  python3 qwen-handoff.py audit "my audit title"
-# result + live events land in handoffs/, visible in Monitor
-```
+## 🩺 Health watcher
+`scripts/pc-health.sh` — RAM/GPU/CPU/disk logger, 0.024s/run,
+optional systemd user timer every 5 min.
 
-## Health watcher
-```bash
-cp scripts/pc-health.sh ~/ && chmod +x ~/pc-health.sh
-# optional systemd user timer: see script header
-```
-
-## Security note
-Agent mode = shell access as your user. Bind is localhost only.
-Never expose port 8787 publicly without auth. For phone access use
-Tailscale (`tailscale serve`) — tailnet-only, never public.
+## 🔒 Security note
+Agent mode = shell access as your user. Localhost bind only.
+Never expose 8787 publicly without auth. Phone access: Tailscale
+(`tailscale serve`), tailnet-only, never public.
 
 ## License
 MIT
